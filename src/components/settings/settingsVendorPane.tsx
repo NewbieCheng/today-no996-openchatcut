@@ -8,6 +8,7 @@ import { t, useT } from '../../i18n/locale';
 import { VendorIcon } from './vendorIcons';
 import { Icon } from '../icons';
 import { CodexAccountCard } from './CodexAccountCard';
+import { CodexConfigImportCard } from './CodexConfigImportCard';
 import type { CodexAgentModel } from '../../../shared/codex-agent';
 import type { CodexSettingsController } from './useCodexSettings';
 import { shouldRenderModelPicker } from './codexReasoning';
@@ -33,6 +34,7 @@ export interface FieldCtx {
   reveal: boolean;
   onStage: (field: SettingsField, raw: string) => void;
   onToggleClear: (field: SettingsField) => void;
+  onCodexConfigImported: () => Promise<void>;
   modelOptions: Record<string, readonly string[]>;
   onModelsDiscovered: (name: string, models: readonly string[]) => void;
   codex: CodexSettingsController;
@@ -117,6 +119,7 @@ function CodexVendorPane({ page, hint, ctx }: {
         </div>
         <div style={{ fontSize: 11.5, color: theme.textDim, marginTop: 3, paddingLeft: 26 }}>{t(hint)}</div>
       </div>
+      <CodexConfigImportCard onImported={ctx.onCodexConfigImported} />
       <CodexAccountCard controller={ctx.codex} />
       <section style={fieldCardBox}>
         {page.note && <div style={pageNote}>{t(page.note)}</div>}

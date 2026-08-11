@@ -12,6 +12,15 @@ const MAX_NDJSON_LINE_BYTES = 1024 * 1024;
 
 type JsonRecord = Record<string, unknown>;
 
+export interface CodexConfigImportSettings {
+  readonly model?: string;
+  readonly reasoningEffort?: string;
+}
+
+export interface CodexConfigImportResponse {
+  readonly settings: CodexConfigImportSettings;
+}
+
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -106,6 +115,14 @@ export function fetchCodexStatus(): Promise<CodexAgentStatus> {
 
 export function fetchCodexModels(): Promise<CodexAgentModelsResponse> {
   return requestJson<CodexAgentModelsResponse>('/api/codex/models');
+}
+
+export function previewCodexConfigImport(): Promise<CodexConfigImportResponse> {
+  return requestJson<CodexConfigImportResponse>('/api/codex/config-import');
+}
+
+export function importCodexConfig(): Promise<CodexConfigImportResponse> {
+  return requestJson<CodexConfigImportResponse>('/api/codex/config-import', postJson({}));
 }
 
 export function startCodexLogin(mode: CodexLoginMode): Promise<CodexLoginStartResponse> {

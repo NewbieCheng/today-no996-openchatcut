@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Stats } from 'node:fs';
+import { join, resolve } from 'node:path';
 import {
   DirectoryDestinationChangedError,
   DirectoryImportCancelledError,
@@ -11,8 +12,14 @@ import {
 
 const ROOT = '/watch';
 const SOURCE = `${ROOT}/clip.mov`;
+const UPLOADS = resolve('uploads');
+const CHANGED_UPLOADS = resolve('changed');
 const HASH_A = 'aa'.repeat(32);
 const HASH_B = 'bb'.repeat(32);
+
+function uploadCandidates(directory = UPLOADS): string[] {
+  return ['id.mov', 'id.mp4', 'id.alpha.webm'].map((name) => join(directory, name));
+}
 
 let failedCopyCleanup = '';
 await assert.rejects(
@@ -42,7 +49,7 @@ function request(
     sourcePath: SOURCE,
     root: ROOT,
     name: 'clip.mov',
-    pinnedUploadDirectory: '/uploads',
+    pinnedUploadDirectory: UPLOADS,
     knownHashes,
     cancelled,
     signal,
@@ -69,8 +76,8 @@ function harness(
   result.dependencies = {
     realpath: async (path) => path,
     stat: async () => fileStats(),
-    uploadDirectory: () => '/uploads',
-    canonicalUploadDirectory: async () => '/uploads',
+    uploadDirectory: () => UPLOADS,
+    canonicalUploadDirectory: async () => UPLOADS,
     importLocalMedia: async () => {
       result.imports += 1;
       return { src: '/media/uploads/id.mov', storedName: 'id.mov', contentHash: HASH_A };
@@ -113,7 +120,7 @@ const duplicateResult = await importDirectoryCandidate(
 assert.equal(duplicateResult.status, 'duplicate');
 assert.deepEqual(
   new Set(duplicate.removed),
-  new Set(['/uploads/id.mov', '/uploads/id.mp4', '/uploads/id.alpha.webm']),
+  new Set(uploadCandidates()),
   'duplicate hashes must delete every original/proxy/normalization candidate',
 );
 assert.equal(duplicate.probes, 0, 'hash dedupe must happen before probe or proxy work');
@@ -126,7 +133,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   new Set(probeFailure.removed),
-  new Set(['/uploads/id.mov', '/uploads/id.mp4', '/uploads/id.alpha.webm']),
+  new Set(uploadCandidates()),
   'probe failure must remove all newly created output candidates',
 );
 
@@ -143,7 +150,7 @@ await assert.rejects(
 );
 assert.deepEqual(
   new Set(cancelledCopy.removed),
-  new Set(['/uploads/id.mov', '/uploads/id.mp4', '/uploads/id.alpha.webm']),
+  new Set(uploadCandidates()),
   'cancellation winning after copy must clean the unpublished copy',
 );
 
@@ -166,14 +173,14 @@ normalizeAbort.abort(new DirectoryImportCancelledError());
 await assert.rejects(normalizePending, DirectoryImportCancelledError);
 assert.deepEqual(
   new Set(cancelledNormalize.removed),
-  new Set(['/uploads/id.mov', '/uploads/id.mp4', '/uploads/id.alpha.webm']),
+  new Set(uploadCandidates()),
   'stop must abort backend normalization and remove every owned output before settling',
 );
 
 let destinationChecks = 0;
 const destinationChanged = harness({
-  uploadDirectory: () => '/changed',
-  canonicalUploadDirectory: async () => (++destinationChecks === 1 ? '/uploads' : '/changed'),
+  uploadDirectory: () => CHANGED_UPLOADS,
+  canonicalUploadDirectory: async () => (++destinationChecks === 1 ? UPLOADS : CHANGED_UPLOADS),
 });
 await assert.rejects(
   importDirectoryCandidate(request(), destinationChanged.dependencies),
@@ -181,10 +188,7 @@ await assert.rejects(
 );
 assert.deepEqual(
   new Set(destinationChanged.removed),
-  new Set([
-    '/uploads/id.mov', '/uploads/id.mp4', '/uploads/id.alpha.webm',
-    '/changed/id.mov', '/changed/id.mp4', '/changed/id.alpha.webm',
-  ]),
+  new Set([...uploadCandidates(), ...uploadCandidates(CHANGED_UPLOADS)]),
   'MEDIA_DIR changes during copy must clean both pinned and newly selected destinations',
 );
 
@@ -200,7 +204,7 @@ if (transparentResult.status === 'imported') {
   assert.equal(transparentResult.prepared.file.sourceFps, 30);
   assert.deepEqual(
     new Set(transparentResult.prepared.createdPaths),
-    new Set(['/uploads/id.mov', '/uploads/id.mp4', '/uploads/id.alpha.webm']),
+    new Set(uploadCandidates()),
     'the opaque grant must retain every possible renderer output for later ack cleanup',
   );
 }
@@ -227,7 +231,7 @@ const secondBatch = harness({
   }),
 });
 assert.equal((await importDirectoryCandidate(request(hashes), secondBatch.dependencies)).status, 'duplicate');
-assert.ok(secondBatch.removed.includes('/uploads/second.mov'));
+assert.ok(secondBatch.removed.includes(join(UPLOADS, 'second.mov')));
 
 const differentContent = harness({
   importLocalMedia: async () => ({ src: '/media/uploads/different.mov', storedName: 'different.mov', contentHash: HASH_B }),

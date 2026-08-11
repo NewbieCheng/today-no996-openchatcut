@@ -11,7 +11,12 @@ import type {
   CodexTurnRequest,
   CodexTurnStreamEvent,
 } from '../../shared/codex-agent.ts';
-import { getKey } from '../keystore.ts';
+import { getKey, setKeys } from '../keystore.ts';
+import {
+  importCodexModelSettings,
+  previewCodexModelSettings,
+  readUserCodexConfig,
+} from '../codex/config-import.ts';
 import {
   CodexAppServerClient,
   CodexProcessError,
@@ -248,6 +253,15 @@ async function codexModels(): Promise<CodexAgentModelsResponse> {
   }
 }
 
+async function codexConfigImportPreview(): Promise<{ settings: Awaited<ReturnType<typeof previewCodexModelSettings>> }> {
+  return { settings: await previewCodexModelSettings(readUserCodexConfig) };
+}
+
+async function importCodexConfig(): Promise<{ settings: Awaited<ReturnType<typeof previewCodexModelSettings>> }> {
+  const settings = await importCodexModelSettings(readUserCodexConfig, setKeys);
+  return { settings };
+}
+
 function loginMode(value: unknown): CodexLoginMode {
   if (value === 'chatgpt' || value === 'chatgptDeviceCode') return value;
   throw new HttpError(400, 'mode must be chatgpt or chatgptDeviceCode');
@@ -405,6 +419,11 @@ async function handleCodexRequest(req: IncomingMessage, res: ServerResponse): Pr
   const path = routePath(req);
   if (path === '/status' && req.method === 'GET') return sendJson(res, 200, await codexStatus());
   if (path === '/models' && req.method === 'GET') return sendJson(res, 200, await codexModels());
+  if (path === '/config-import' && req.method === 'GET') return sendJson(res, 200, await codexConfigImportPreview());
+  if (path === '/config-import' && req.method === 'POST') {
+    await readJson(req);
+    return sendJson(res, 200, await importCodexConfig());
+  }
   if (path === '/login/start' && req.method === 'POST') return sendJson(res, 200, await startLogin(await readJson(req)));
   if (path === '/login/cancel' && req.method === 'POST') {
     const body = await readJson(req);
@@ -426,7 +445,7 @@ async function handleCodexRequest(req: IncomingMessage, res: ServerResponse): Pr
     if (outcome === 'unknown-call') throw new HttpError(404, 'unknown or completed callId');
     return sendJson(res, 200, { ok: true });
   }
-  const known = ['/status', '/models', '/login/start', '/login/cancel', '/logout', '/turn', '/tool-result'];
+  const known = ['/status', '/models', '/config-import', '/login/start', '/login/cancel', '/logout', '/turn', '/tool-result'];
   if (known.includes(path)) throw new HttpError(405, 'method not allowed');
   throw new HttpError(404, 'not found');
 }

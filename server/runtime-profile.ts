@@ -97,7 +97,8 @@ export function resolveRuntimeProfile(
   env: RuntimeProfileEnv = process.env,
   locations: RuntimeProfileLocations = {},
 ): RuntimeProfile {
-  const home = locations.homeDir ?? homedir();
+  const explicitHome = locations.homeDir ?? process.env.HOME?.trim();
+  const home = explicitHome || homedir();
   const cwd = locations.cwd ?? process.cwd();
   const profileId = configuredProfileId(env);
   if (profileId) {

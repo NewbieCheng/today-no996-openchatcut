@@ -139,29 +139,16 @@ export function BrandMark({ size = 16 }: { size?: number }) {
   );
 }
 
-/** OpenChatCut word mark: OPEN reverse white badge + Chat Cut solid word mark. */
-export function OpenChatCutWordmark({ width = 126 }: { width?: number }) {
+/** Compact local special-edition word mark for the desktop titlebar. */
+export function OpenChatCutWordmark({ width = 148 }: { width?: number }) {
   return (
-    <svg
-      aria-label="OpenChatCut"
-      role="img"
-      width={width}
-      height={width / 4}
-      viewBox="0 0 504 126"
-      style={{ display: 'block', flexShrink: 0 }}
+    <span
+      className="cc-no996-wordmark"
+      aria-label="今天不加班特供版"
+      style={{ maxWidth: width }}
     >
-      <rect x="0" y="13" width="166" height="92" rx="14" fill="currentColor" />
-      <text
-        fontFamily="Inter, Geist, system-ui, sans-serif"
-        dominantBaseline="alphabetic"
-      >
-        <tspan x="83" y="82" textAnchor="middle" fill="var(--cc-panel)" fontSize="58" fontWeight="850" letterSpacing="-0.045em">
-          OPEN
-        </tspan>
-        <tspan x="188" y="79" fill="currentColor" fontSize="62" fontWeight="720" letterSpacing="-0.045em">
-          Chat Cut
-        </tspan>
-      </text>
-    </svg>
+      <span className="cc-no996-wordmark__title">今天不加班</span>
+      <span className="cc-no996-wordmark__badge">特供版</span>
+    </span>
   );
 }

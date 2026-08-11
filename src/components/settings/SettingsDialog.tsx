@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { theme, themeAlpha } from '../../theme';
 import { t, useT } from '../../i18n/locale';
 import { Icon } from '../icons';
@@ -55,18 +55,34 @@ function useKeyStatus(): {
   status: KeyStatusResponse | null;
   setStatus: (s: KeyStatusResponse) => void;
   loadError: string | null;
+  refresh: () => Promise<KeyStatusResponse | null>;
 } {
   const [status, setStatus] = useState<KeyStatusResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const alive = useRef(true);
   useEffect(() => {
-    let alive = true;
-    fetch('/api/keys')
-      .then((r) => r.json() as Promise<KeyStatusResponse>)
-      .then((d) => { if (alive) setStatus(d); })
-      .catch(() => { if (alive) setLoadError(t('无法读取配置（dev 服务未就绪？）')); });
-    return () => { alive = false; };
-  }, []);
-  return { status, setStatus, loadError };
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, [alive]);
+  const refresh = useCallback(async (): Promise<KeyStatusResponse | null> => {
+    try {
+      const response = await fetch('/api/keys');
+      const next = await response.json() as KeyStatusResponse;
+      if (!response.ok) throw new Error('key status request failed');
+      if (alive.current) {
+        setStatus(next);
+        setLoadError(null);
+      }
+      return next;
+    } catch {
+      if (alive.current) setLoadError(t('无法读取配置（dev 服务未就绪？）'));
+      return null;
+    }
+  }, [alive]);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  return { status, setStatus, loadError, refresh };
 }
 
 /** Keep runtime transcription preferences in sync with server-saved settings. */
@@ -187,6 +203,7 @@ function useFieldContext(
   values: Values,
   setValues: React.Dispatch<React.SetStateAction<Values>>,
   reveal: boolean,
+  onCodexConfigImported: () => Promise<void>,
 ): FieldCtx {
   const [modelOptions, setModelOptions] = useState<Record<string, readonly string[]>>({});
   const [autoClearedEffort, setAutoClearedEffort] = useState<string | null>(null);
@@ -215,6 +232,7 @@ function useFieldContext(
   };
   return {
     status, values, reveal, onStage, onToggleClear, modelOptions, codex,
+    onCodexConfigImported,
     onModelsDiscovered: (name, models) => {
       setModelOptions((previous) => ({ ...previous, [name]: [...new Set(models)] }));
     },
@@ -228,11 +246,17 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     getUpstreamUpdateState,
     getUpstreamUpdateState,
   );
-  const { status, setStatus, loadError } = useKeyStatus();
+  const { status, setStatus, loadError, refresh: refreshKeyStatus } = useKeyStatus();
   const [values, setValues] = useState<Values>({});
   const { group, page, selectGroup, selectVendor } = useTreeSelection();
   const [reveal, setReveal] = useState(false);
-  const ctx = useFieldContext(status, values, setValues, reveal);
+  const onCodexConfigImported = async (): Promise<void> => {
+    const next = await refreshKeyStatus();
+    if (!next) throw new Error(t('模型设置已导入，但无法刷新本工作台配置。'));
+    applySavedToAgent(next);
+    setValues((previous) => omitKey(omitKey(previous, 'CODEX_MODEL'), 'CODEX_REASONING_EFFORT'));
+  };
+  const ctx = useFieldContext(status, values, setValues, reveal, onCodexConfigImported);
   useEffect(() => {
     if (!status?.models) return;
     syncTranscriptionPreferences(status.models);
@@ -403,6 +427,7 @@ function FooterBar({ reveal, onReveal, message, dirty, saving, onClose, onSave }
         <input type="checkbox" checked={reveal} onChange={(e) => onReveal(e.target.checked)} />
         {t('显示明文')}
       </label>
+      <span style={aboutNote}>{t('今天不加班特供版 / OpenChatCut')}</span>
       <a href="/fonts/LICENSES.md" target="_blank" rel="noopener noreferrer" style={licenseLink}>
         {t('第三方字体许可')}
       </a>
@@ -482,6 +507,7 @@ const revealLabel: React.CSSProperties = {
 const licenseLink: React.CSSProperties = {
   color: theme.textDim, fontSize: 11.5, textDecoration: 'underline', textUnderlineOffset: 2,
 };
+const aboutNote: React.CSSProperties = { color: theme.textDim, fontSize: 10.5, whiteSpace: 'nowrap' };
 const iconBtn: React.CSSProperties = { background: 'none', border: 'none', color: theme.textDim, cursor: 'pointer', padding: 4, borderRadius: 5, display: 'inline-flex' };
   const btnGhost: React.CSSProperties = { font: 'inherit', fontSize: 12.5, background: 'transparent', color: theme.text, border: `0.5px solid ${theme.border}`, borderRadius: 4, padding: '6px 13px', cursor: 'pointer' };
   const btnPrimary: React.CSSProperties = { font: 'inherit', fontSize: 12.5, fontWeight: 600, background: theme.accent, color: theme.onAccent, border: 'none', borderRadius: 4, padding: '6px 16px' };

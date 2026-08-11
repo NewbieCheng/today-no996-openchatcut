@@ -37,7 +37,7 @@ function ModelSetupCard({ onOpen }: { onOpen: () => void }) {
 function ProjectSearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const t = useT();
   return (
-    <label style={searchBox}>
+    <label className="cc-dashboard-project-search" style={searchBox}>
       <span style={searchIcon}><Icon name="search" size={13} /></span>
       <input
         type="search"
@@ -58,40 +58,44 @@ function ProjectSearch({ value, onChange }: { value: string; onChange: (value: s
 export function DashboardTitlebarContent({ model }: { model: DashboardModel }) {
   const t = useT();
   return (
-    <>
-      <BrandMark size={20} />
-      <OpenChatCutWordmark />
-      <span style={{ color: theme.textDim, fontSize: 13 }}>{t('· 我的工程')}</span>
-      <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+    <div className="cc-dashboard-titlebar-content">
+      <div className="cc-dashboard-brand" data-cc-titlebar-control="true">
+        <span className="cc-dashboard-brand-mark"><BrandMark size={20} /></span>
+        <OpenChatCutWordmark />
+        <span className="cc-dashboard-title-context">{t('本地剪辑工作台')}</span>
+      </div>
+      <div className="cc-dashboard-title-actions" data-cc-titlebar-control="true">
         <DashboardHeaderLinks />
-        <button onClick={() => model.setDialog('mcp', true)} data-tip={t('外部 Agent 接入 (MCP)')} aria-label={t('外部 Agent 接入 (MCP)')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="plug" size={16} /></button>
-        <button onClick={() => model.setDialog('shortcuts', true)} data-tip={t('编辑快捷键')} aria-label={t('编辑快捷键')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="keyboard" size={16} /></button>
-        <LocaleToggle />
-        <SkinPicker />
-        <button onClick={() => model.setDialog('storage', true)} data-tip={t('数据存储')} aria-label={t('数据存储')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="database" size={16} /></button>
+        <button onClick={() => model.setDialog('mcp', true)} data-tip={t('外部 Agent 接入 (MCP)')} aria-label={t('外部 Agent 接入 (MCP)')} className="cc-header-btn cc-tip cc-tip-r cc-dashboard-action-optional" style={settingsBtn}><Icon name="plug" size={16} /></button>
+        <button onClick={() => model.setDialog('shortcuts', true)} data-tip={t('编辑快捷键')} aria-label={t('编辑快捷键')} className="cc-header-btn cc-tip cc-tip-r cc-dashboard-action-optional" style={settingsBtn}><Icon name="keyboard" size={16} /></button>
+        <span className="cc-dashboard-action-optional"><LocaleToggle /></span>
+        <span className="cc-dashboard-action-optional"><SkinPicker /></span>
+        <button onClick={() => model.setDialog('storage', true)} data-tip={t('数据存储')} aria-label={t('数据存储')} className="cc-header-btn cc-tip cc-tip-r cc-dashboard-action-optional" style={settingsBtn}><Icon name="database" size={16} /></button>
         <button onClick={() => model.setDialog('settings', true)} data-tip={t('设置 · API 密钥')} aria-label={t('设置 · API 密钥')} className="cc-header-btn cc-tip cc-tip-r" style={settingsBtn}><Icon name="sliders" size={16} /></button>
-      </span>
-    </>
+      </div>
+    </div>
   );
 }
 
 function ProjectToolbar({ projects, model }: { projects: ProjectMeta[]; model: DashboardModel }) {
   const t = useT();
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-      <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>{t('工程')}</h1>
-      {model.transfer.note && <span style={{ color: theme.textDim, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{model.transfer.note}</span>}
-      <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+    <div className="cc-dashboard-project-toolbar">
+      <div className="cc-dashboard-project-heading">
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, letterSpacing: '-0.02em' }}>{t('今天不加班特供工程')}</h1>
+        {model.transfer.note && <span style={{ color: theme.textDim, fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{model.transfer.note}</span>}
+      </div>
+      <div className="cc-dashboard-project-actions">
         <ProjectSearch value={model.query} onChange={model.setQuery} />
-        <button onClick={() => model.setDialog('cleanup', true)} style={importBtn} title={t('清理所有工程都不引用的上传素材(测试/已删工程残留)')}><Icon name="trash" size={13} /> {t('清理素材')}</button>
-        <button onClick={() => model.transfer.fileRef.current?.click()} disabled={model.transfer.busy} style={importBtn} title={t('导入 .ccproj 工程文件(兼容旧 .ccproj.json)')}><Icon name="upload" size={13} /> {t('导入工程')}</button>
+        <button onClick={() => model.setDialog('cleanup', true)} className="cc-dashboard-project-action" style={importBtn} title={t('清理所有工程都不引用的上传素材(测试/已删工程残留)')}><Icon name="trash" size={13} /> {t('清理素材')}</button>
+        <button onClick={() => model.transfer.fileRef.current?.click()} disabled={model.transfer.busy} className="cc-dashboard-project-action" style={importBtn} title={t('导入 .ccproj 工程文件(兼容旧 .ccproj.json)')}><Icon name="upload" size={13} /> {t('导入工程')}</button>
         <input ref={model.transfer.fileRef} type="file" accept=".ccproj,.json,application/json,application/x-openchatcut-project" onChange={model.transfer.pickImport} style={{ display: 'none' }} />
         <span style={{ color: theme.textDim, fontSize: 12.5 }}>
           {model.normalizedQuery
             ? t('{n} / {total} 个', { n: model.visibleProjects.length, total: projects.length })
             : t('{n} 个', { n: projects.length })}
         </span>
-      </span>
+      </div>
     </div>
   );
 }
